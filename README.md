@@ -1,9 +1,8 @@
 # Elektron ticarət verilənlər bazası
 
-Python, Pandas, NumPy və PostgreSQL ilə hazırlanmış sərbəst iş.
-Praktikum: Python ilə data mühəndisliyi. Azərbaycan Texniki Universiteti, Kompüter elmləri, qrup M666a3.
+Python, Pandas, NumPy və PostgreSQL ilə sərbəst iş. Praktikum: Python ilə data mühəndisliyi. Azərbaycan Texniki Universiteti, Kompüter elmləri, qrup M666a3.
 
-Məlumatlar sintetikdir (Python ilə təsadüfi yaradılıb) və real şəxslərə aid deyil.
+Məlumatlar sintetikdir (Python ilə təsadüfi yaradılıb) və real şəxslərə aid deyil. Nəticələr real bazarı əks etdirmir.
 
 ## Layihənin tərkibi
 
@@ -11,18 +10,21 @@ Bütün layihə `ecommerce-db.zip` faylındadır. Açıldıqda aşağıdakı str
 
 ```
 ecommerce-db/
-├── data/          # CSV datasetlər
+├── README.md
+├── requirements.txt
+├── data/              # təmiz CSV-lər; data/raw/ xam (defektli) CSV-lər
 ├── sql/
-│   ├── 01_schema.sql      # cədvəllər, Primary Key və Foreign Key
-│   └── 02_analysis.sql    # JOIN, GROUP BY, HAVING, CTE, Subquery
+│   ├── 01_schema.sql  # cədvəllər, Primary Key, Foreign Key
+│   └── 02_analysis.sql# JOIN, GROUP BY, HAVING, CTE, Subquery
 ├── src/
-│   ├── generate_data.py   # dataset yaradır
-│   ├── analysis.py        # Pandas və NumPy
-│   ├── db.py              # PostgreSQL qoşulması
-│   ├── load_data.py       # cədvəlləri yaradır və məlumatı yükləyir
-│   └── report.py          # satış hesabatı
-└── results/
-    └── sales_report.md    # yaranmış satış hesabatı
+│   ├── generate_data.py  # xam dataset yaradır
+│   ├── clean_data.py     # təmizləmə və ilkin emal
+│   ├── analysis.py       # Pandas + NumPy statistikası
+│   ├── db.py             # PostgreSQL qoşulması
+│   ├── load_data.py      # cədvəlləri yaradır, məlumatı yükləyir
+│   ├── report.py         # satış hesabatı
+│   └── charts.py         # qrafiklər
+└── results/              # hesabatlar və charts/ qovluğu
 ```
 
 ## Verilənlər bazasının strukturu
@@ -35,41 +37,34 @@ erDiagram
     orders ||--|| payments : "ödənilir"
 ```
 
-| Cədvəl | Sətir sayı | Sütunlar | Açarlar |
+| Cədvəl | Sətir | Sütunlar | Açarlar |
 |---|---|---|---|
 | customers | 1 000 | customer_id, full_name, email, city, registered_at | PK customer_id |
 | products | 200 | product_id, product_name, category, price | PK product_id |
-| orders | 5 000 | order_id, customer_id, order_date, status | PK order_id; FK customer_id → customers |
-| order_items | 12 667 | order_id, product_id, quantity, unit_price | PK (order_id, product_id); FK order_id → orders, FK product_id → products |
-| payments | 5 000 | payment_id, order_id, method, amount, payment_status | PK payment_id; FK order_id → orders (UNIQUE) |
-
-Cəmi 23 867 qeyd var. Məhdudiyyətlər: `NOT NULL`, `UNIQUE` (email), `CHECK` (qiymət və miqdar 0-dan böyükdür, status yalnız `completed`, `cancelled`, `pending`).
+| orders | 5 000 | order_id, customer_id, order_date, status | PK order_id; FK customer_id |
+| order_items | 12 667 | order_id, product_id, quantity, unit_price | PK (order_id, product_id); FK order_id, product_id |
+| payments | 5 000 | payment_id, order_id, method, amount, payment_status | PK payment_id; FK order_id (UNIQUE) |
 
 ## İşə salma
 
 ```bash
-pip install pandas numpy psycopg2-binary
+pip install -r requirements.txt
 createdb ecommerce
-export PGPASSWORD=parolunuz
-python src/generate_data.py   # 1. dataset
-python src/analysis.py        # 2-3. Pandas və NumPy
-python src/load_data.py       # 4. cədvəllər və yükləmə
-python src/report.py          # 7. results/sales_report.md
+export PGPASSWORD=parolunuz        # Windows PowerShell: $env:PGPASSWORD="parolunuz"
+python src/generate_data.py        # xam dataset (data/raw)
+python src/clean_data.py           # təmizləmə (data/, results/cleaning_report.txt)
+python src/analysis.py             # Pandas + NumPy
+python src/load_data.py            # cədvəllər və yükləmə (mövcud cədvəlləri silib yenidən yaradır)
+python src/report.py               # results/sales_report.md
+python src/charts.py               # results/charts/
 ```
 
-Layihə Google Colab-da PostgreSQL ilə sınaqdan keçirilib.
+## Məlumatın təmizlənməsi
 
-## SQL təhlili (`sql/02_analysis.sql`)
+Xam məlumata təkrar sətirlər, fərqli yazılışlar və iki tarix formatı bilərəkdən əlavə edilib. `clean_data.py` 583 təkrar sətri silir, mətn sahələrini standartlaşdırır, 202 tarixi YYYY-MM-DD formatına çevirir və bütövlük yoxlamaları aparır. Nəticə: 24 450 sətirdən 23 867 təmiz sətir. Ətraflı: `results/cleaning_report.txt`.
 
-1. **JOIN və GROUP BY:** kateqoriyalar üzrə gəlir.
-2. **GROUP BY və HAVING:** gəliri 500 000 AZN-dən çox olan şəhərlər.
-3. **CTE:** aylıq gəlir və əvvəlki aya görə dəyişmə (`LAG`).
-4. **CTE və Subquery:** orta müştəri xərcindən çox xərcləyən ilk 10 müştəri.
+## Nəticələr
 
-## Əsas nəticələr
+Analitik sorğular (JOIN, GROUP BY, HAVING, CTE, Subquery): `sql/02_analysis.sql`. Ümumi gəlir 5 701 154,04 AZN, orta çek 1 332,05 AZN, median 896,21 AZN. Gəlir Elektronika kateqoriyasında (60,5%) və Bakıda cəmlənib.
 
-- Ödənilmiş 4 280 sifarişin ümumi gəliri 5 701 154,04 AZN, orta çek 1 332,05 AZN, median 896,21 AZN.
-- Ən çox gəlir gətirən kateqoriya elektronikadır (3 450 876 AZN).
-- Ən çox satış Bakı üzrədir (2 986 066 AZN).
-
-Nəticələr sintetik məlumatlara əsaslanır və real bazarı əks etdirmir.
+Qrafiklər: `results/charts/` (aylıq gəlir, kateqoriyalar, şəhərlər, sifariş məbləğinin paylanması).
